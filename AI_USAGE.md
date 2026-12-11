@@ -39,3 +39,10 @@ Claude added a help command and plain-language result messages.
 - [ ] Review the diff, including the new status (a change in API behavior).
 - [ ] Verify `/health`, `/metrics` and alert loading.
 - [ ] Add examples of AI suggestions you rejected or corrected.
+## CI results (11 December 2026)
+- The first Java CI builds I opened failed the coverage gate (78%, minimum 80%).
+- Claude wrote `CliSessionTest.java`; I uploaded it to the repository.
+- Java CI run #10 (commit f3852b7) then passed.
+- CodeQL passed on the same commit, and Code scanning showed 0 open alerts.
+- Earlier "not run" notes about the build and CodeQL describe the state before this.
+- Still not run: the Docker container and `verify.sh`.
