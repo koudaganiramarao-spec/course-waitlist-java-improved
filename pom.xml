@@ -7,7 +7,7 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <junit.version>5.10.2</junit.version>
-    <jacoco.version>0.8.12</jacoco.version>
+    <jacoco.version>0.8.16</jacoco.version>
     <micrometer.version>1.13.6</micrometer.version>
     <logback.version>1.5.12</logback.version>
     <sonar.maven.plugin.version>5.1.0.4751</sonar.maven.plugin.version>
