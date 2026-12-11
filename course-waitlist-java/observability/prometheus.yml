@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["127.0.0.1:9093"]
+
+scrape_configs:
+  - job_name: course-waitlist
+    metrics_path: /metrics
+    # If WAITLIST_METRICS_TOKEN is set, uncomment and put the same token in this file:
+    # authorization:
+    #   credentials_file: metrics-token
+    static_configs:
+      - targets: ["127.0.0.1:9464"]

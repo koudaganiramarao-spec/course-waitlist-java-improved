@@ -1,0 +1,36 @@
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'waitlist_operation_errors_total{operation="enroll"}'
+        values: '0+10x120'
+      - series: 'waitlist_operation_duration_seconds_count{operation="enroll"}'
+        values: '0+100x120'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: CourseWaitlistFastBurn
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: Error budget for the 99.9% success SLO is burning at over 14.4x
+              runbook: "RUNBOOK.md#coursewaitlistfastburn"
+      - eval_time: 90m
+        alertname: CourseWaitlistSlowBurn
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Error budget for the 99.9% success SLO is burning at over 6x
+              runbook: "RUNBOOK.md#coursewaitlistslowburn"
+  - interval: 1m
+    input_series:
+      - series: 'up{job="course-waitlist"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: CourseWaitlistScrapeMissing
+        exp_alerts:
+          - exp_labels: {severity: critical, job: course-waitlist}
+            exp_annotations:
+              summary: Course Waitlist metrics endpoint is unavailable
+              runbook: "RUNBOOK.md#coursewaitlistscrapemissing"

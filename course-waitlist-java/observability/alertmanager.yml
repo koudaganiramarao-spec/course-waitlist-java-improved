@@ -1,0 +1,15 @@
+# Replace the example webhook URLs before use.
+route:
+  receiver: ticket
+  group_by: [alertname]
+  routes:
+    - matchers: ['severity="critical"']
+      receiver: page
+      repeat_interval: 1h
+receivers:
+  - name: page
+    webhook_configs:
+      - url: http://127.0.0.1:5001/page
+  - name: ticket
+    webhook_configs:
+      - url: http://127.0.0.1:5001/ticket

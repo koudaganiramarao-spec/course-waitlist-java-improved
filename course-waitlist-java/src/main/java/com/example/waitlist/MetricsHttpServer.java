@@ -1,0 +1,97 @@
+package com.example.waitlist;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Small JDK HTTP adapter exposing Prometheus metrics and a readiness endpoint. */
+public final class MetricsHttpServer implements AutoCloseable {
+    private static final Logger LOG = LoggerFactory.getLogger(MetricsHttpServer.class);
+    private final HttpServer server;
+    private final ExecutorService executor;
+
+    /**
+     * Binds the monitoring endpoints. Bind to loopback by default; expose beyond localhost
+     * only behind an authenticated, network-restricted monitoring layer.
+     */
+    public MetricsHttpServer(CourseOffering offering, String host, int port) throws IOException {
+        this(offering, host, port, null);
+    }
+
+    /** As above; a token protects /metrics and is mandatory when binding beyond loopback. */
+    public MetricsHttpServer(CourseOffering offering, String host, int port, String token) throws IOException {
+        if (offering == null) throw new IllegalArgumentException("offering is required");
+        if (host == null || host.isBlank()) throw new IllegalArgumentException("host is required");
+        if (port < 0 || port > 65_535) throw new IllegalArgumentException("port must be between 0 and 65535");
+
+        boolean secured = token != null && !token.isBlank();
+        if (!secured && !new InetSocketAddress(host, port).getAddress().isLoopbackAddress()) {
+            throw new IllegalArgumentException("a metrics token is required for a non-loopback host");
+        }
+
+        server = HttpServer.create(new InetSocketAddress(host, port), 0);
+        server.createContext("/metrics", exchange -> {
+            String given = exchange.getRequestHeaders().getFirst("Authorization");
+            if (secured && (given == null || !MessageDigest.isEqual(
+                    given.getBytes(StandardCharsets.UTF_8),
+                    ("Bearer " + token).getBytes(StandardCharsets.UTF_8)))) {
+                respond(exchange, "text/plain; charset=utf-8", "unauthorized", 401);
+                return;
+            }
+            respond(exchange, "text/plain; version=0.0.4; charset=utf-8", offering.metricsScrape(), 200);
+        });
+        server.createContext("/health", exchange -> {
+            CourseOffering.Health health = offering.health();
+            String body = "{\"status\":\"" + health.status() + "\",\"enrolled\":"
+                    + health.enrolled() + ",\"waitlisted\":" + health.waitlisted()
+                    + ",\"capacity\":" + health.capacity() + "}";
+            respond(exchange, "application/json; charset=utf-8", body,
+                    "UP".equals(health.status()) ? 200 : 503);
+        });
+        executor = Executors.newFixedThreadPool(2, runnable -> {
+            Thread thread = new Thread(runnable, "waitlist-observability");
+            thread.setDaemon(true);
+            return thread;
+        });
+        server.setExecutor(executor);
+    }
+
+    public void start() {
+        server.start();
+        LOG.info("observability_server_started address={}", server.getAddress());
+    }
+
+    public int port() {
+        return server.getAddress().getPort();
+    }
+
+    /** Writes a complete UTF-8 response and always closes the exchange. */
+    private static void respond(HttpExchange exchange, String contentType, String body, int status)
+            throws IOException {
+        try (exchange) {
+            if (!"GET".equals(exchange.getRequestMethod())) {
+                exchange.sendResponseHeaders(405, -1);
+                return;
+            }
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", contentType);
+            exchange.getResponseHeaders().set("Cache-Control", "no-store");
+            exchange.sendResponseHeaders(status, bytes.length);
+            exchange.getResponseBody().write(bytes);
+        }
+    }
+
+    @Override
+    public void close() {
+        server.stop(1);
+        executor.shutdown();
+    }
+}
