@@ -1,115 +1,40 @@
 # AI Usage Disclosure
 
 ## 1. Overview
-
-AI tools were used as engineering assistants during the development and review of this Java 17 course waitlist application.
-
-AI assistance supported implementation, test suggestions, documentation, observability design, and code review.
-
-AI-generated suggestions were treated as proposals, not automatically accepted as correct. The final engineering decisions and responsibility for the submitted repository remain with the candidate.
+AI tools were used as engineering assistants during the development and review of this Java 17 course waitlist application. Their suggestions were treated as proposals and checked against tests and CI results. The author is responsible for the submitted repository.
 
 ## 2. AI Tools Used
 
 | Tool | Purpose |
 |---|---|
-| ChatGPT | Java implementation assistance, design discussions, testing suggestions, documentation, and code review |
-| Claude | Additional repository review and identification of potential improvements |
+| ChatGPT | Java implementation assistance, design discussion, testing suggestions, documentation and code review |
+| Claude | Repository review, then implementation of improvements: command journal, metrics token authentication, burn-rate alerts, Docker and release setup, clearer CLI messages, runbook and SLO documents, and `CliSessionTest.java` |
 
-## 3. Areas Where AI Assistance Was Used
+## 3. Review Findings Fixed With Claude
 
-### Java 17 Implementation
-- Discussed Java class structure and application design.
-- Reviewed collection choices and data-management approaches.
-- Assisted with implementation and code readability.
-- Discussed exception handling and validation.
+| Finding | Fix |
+|---|---|
+| Alert rules were never loaded | Added `rule_files` to `prometheus.yml` |
+| Maven ignored `sonar-project.properties` | Moved settings to `pom.xml` |
+| Invalid metrics port crashed the CLI | Handled the error |
+| Locale-dependent lowercasing | Used `Locale.ROOT` |
+| One status covered two different failures | Added `UPDATE_CONFLICTS_WITH_ENROLLMENT` |
+| State lost on restart | Added an optional journal with backup |
+| Journal failed on a half-written character and allowed two writers | Fixed both, with tests |
+| Metrics endpoint unprotected | Added token authentication |
+| CI coverage was 78%, minimum 80% | Added a CLI session test |
 
-### Concurrency
-- Reviewed thread-safety requirements.
-- Discussed using `ReentrantLock` for atomic state transitions.
-- Reviewed FIFO waitlist promotion and concurrent registration scenarios.
-- Suggested areas requiring concurrency testing.
+## 4. Verification History
+- The first CI builds failed the coverage gate (78% against an 80% minimum).
+- After the CLI session test was added, Java CI run #10 passed.
+- CodeQL passed, and code scanning showed 0 open alerts.
+- Test suites were also run locally with the metrics class stubbed, because the Maven libraries were not reachable there.
 
-### Testing
-- Suggested unit and concurrency test scenarios.
-- Assisted with test structure and edge-case identification.
-- Reviewed Maven test and coverage configuration.
+## 5. Not Yet Verified
+Docker container, `verify.sh`, the release workflow, SonarQube analysis, live alert delivery, and the `/metrics` token with a real Prometheus. Green CI does not prove these.
 
-### Observability
-- Assisted with Prometheus metrics design.
-- Reviewed counters, gauges, and latency histograms.
-- Assisted with structured logging and correlation IDs.
-- Reviewed health and metrics endpoints.
-- Helped document SLOs, alert rules, dashboards, and operational procedures.
+## 6. Limitations
+In-memory state with an optional single-process journal, no distributed locking, no user authentication, no tracing, and illustrative SLO targets that need real workload data.
 
-### Build and Deployment
-- Reviewed Maven configuration.
-- Assisted with Java 17 build configuration.
-- Reviewed Docker configuration and GitHub Actions workflows.
-- Assisted with setup and verification documentation.
-
-### Code Review
-- Used AI to review implementation quality, maintainability, reliability, and potential edge cases.
-- Reviewed suggestions before incorporating changes.
-- Used additional review feedback to identify areas for improvement.
-
-## 4. Human Engineering Responsibility
-
-The candidate is responsible for:
-
-- Understanding the application architecture.
-- Reviewing implementation choices.
-- Understanding concurrency and synchronization.
-- Evaluating AI-generated suggestions before accepting them.
-- Reviewing test results and build output.
-- Explaining known limitations and design trade-offs.
-- Taking responsibility for the final submitted implementation.
-
-AI assistance does not replace engineering understanding or independent verification.
-
-## 5. Verification Evidence
-
-The repository includes:
-
-- Maven build and test configuration.
-- JUnit tests.
-- JaCoCo coverage enforcement.
-- Concurrency testing.
-- GitHub Actions workflows.
-- CodeQL analysis.
-- `verify.sh` for additional verification.
-- Docker-based deployment configuration.
-
-The GitHub Actions runs for the reviewed commit completed successfully for Java CI and CodeQL.
-
-The GitHub Actions result does not, by itself, prove that every deployment or runtime scenario has been independently tested.
-
-## 6. Limitations and Review Considerations
-
-The application is intentionally a bounded, single-process implementation.
-
-Known limitations include:
-
-- In-memory application state.
-- No distributed locking across multiple application instances.
-- No production database transaction management.
-- No centralized distributed tracing.
-- SLO targets are illustrative and require real workload measurements.
-- Production authentication and authorization are outside the current implementation scope.
-
-These limitations are documented rather than presented as solved production capabilities.
-
-## 7. AI Usage Transparency
-
-AI was used to accelerate engineering work, review implementation choices, and improve documentation.
-
-The candidate remains responsible for understanding and validating the final code.
-
-A complete historical prompt-by-prompt record was not maintained. This document therefore describes the known categories of AI assistance rather than claiming to reproduce every interaction.
-
-## 8. Final Statement
-
-This repository represents a Java 17 engineering exercise using AI as an assistant.
-
-The objective was not simply to generate code, but to develop an implementation that demonstrates software design, concurrency handling, testing, observability, reliability considerations, and operational awareness.
-
-AI assistance is disclosed openly, and the candidate accepts responsibility for the final implementation.
+## 7. Transparency
+A prompt-by-prompt history was not kept. Section 2 lists what each tool was used for, as far as it is known.
