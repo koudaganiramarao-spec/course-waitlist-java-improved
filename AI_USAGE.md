@@ -23,6 +23,7 @@ AI tools were used as engineering assistants during the development and review o
 | Journal failed on a half-written character and allowed two writers | Fixed both, with tests |
 | Metrics endpoint unprotected | Added token authentication |
 | CI coverage was 78%, minimum 80% | Added a CLI session test |
+| Docker metrics endpoint unreachable from the host, with no instructions | Documented the host, token and port settings; `verify.sh` now checks it |
 | Journal could not detect silent corruption | Added a CRC-32 per entry, and two rotating backups |
 | `/health` showed seat counts to anyone; short tokens allowed | Counts need the token; tokens must be 16+ characters; failed attempts are logged |
 

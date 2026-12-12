@@ -104,6 +104,14 @@ Container (journal kept in a named volume):
     docker build -t waitlist .
     docker run -it --rm -v waitlist-data:/data waitlist
 
+By default the metrics endpoint is reachable only inside the container. To scrape it from the host, bind it beyond loopback, which requires a token of at least 16 characters, and publish the port on the host's loopback only:
+
+    docker run -it --rm -v waitlist-data:/data \
+      -e WAITLIST_METRICS_HOST=0.0.0.0 -e WAITLIST_METRICS_TOKEN=change-me-to-16-plus-chars \
+      -p 127.0.0.1:9464:9464 waitlist
+
+Without a token the server refuses to start (a warning is logged) but the CLI still works.
+
 Pushing a `v*` tag publishes the jar and its checksum as a GitHub release.
 
 Run `./verify.sh` to check the build, jar and container in one step.

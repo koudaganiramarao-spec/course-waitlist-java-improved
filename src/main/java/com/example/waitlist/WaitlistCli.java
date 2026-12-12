@@ -72,7 +72,9 @@ public final class WaitlistCli {
             metricsServer.start();
             System.out.printf("Metrics: http://%s:%d/metrics | Health: http://%s:%d/health%n",
                     metricsHost, metricsServer.port(), metricsHost, metricsServer.port());
-        } catch (IOException | IllegalArgumentException exception) {
+        } catch (IllegalArgumentException exception) {
+            LOG.warn("Metrics server not started: {}. The CLI remains available.", exception.getMessage());
+        } catch (IOException exception) {
             LOG.warn("Observability HTTP server could not start; CLI remains available", exception);
         }
         System.out.println("Capacity 2, prerequisite CS101.\n" + HELP);
