@@ -36,11 +36,15 @@ public final class MetricsHttpServer implements AutoCloseable {
         if (secured && token.length() < 16) {
             throw new IllegalArgumentException("the metrics token must be at least 16 characters");
         }
-        if (!secured && !new InetSocketAddress(host, port).getAddress().isLoopbackAddress()) {
+        InetSocketAddress requested = new InetSocketAddress(host, port);
+        if (requested.isUnresolved()) {
+            throw new IllegalArgumentException("metrics host cannot be resolved: " + host);
+        }
+        if (!secured && !requested.getAddress().isLoopbackAddress()) {
             throw new IllegalArgumentException("a metrics token is required for a non-loopback host");
         }
 
-        server = HttpServer.create(new InetSocketAddress(host, port), 0);
+        server = HttpServer.create(requested, 0);
         server.createContext("/metrics", exchange -> {
             if (secured && !authorized(exchange, token)) {
                 LOG.warn("metrics_auth_failed remote={}", exchange.getRemoteAddress().getAddress());
