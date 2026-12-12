@@ -1,6 +1,6 @@
 # Course Waitlist — Java implementation
 
-Java 17 / Maven implementation of the same bounded course-registration feature from the supplied Python repository. Scope remains one course offering: learner registration, enrollment, dropping, and FIFO waitlist promotion. No database or frontend is introduced.
+Java 17 / Maven implementation of a bounded course-registration feature. Scope is one course offering: learner registration, enrollment, dropping, and FIFO waitlist promotion.
 
 ## Build and test
 
