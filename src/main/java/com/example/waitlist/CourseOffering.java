@@ -167,6 +167,22 @@ public final class CourseOffering {
         return capacity;
     }
 
+    void setReplaying(boolean value) {
+        observability.setReplaying(value);
+    }
+
+    void journalReplayed(int entries, long nanos) {
+        observability.journalReplayed(entries, nanos);
+    }
+
+    void journalAppended() {
+        observability.journalAppended();
+    }
+
+    void journalWriteFailed() {
+        observability.journalWriteFailed();
+    }
+
     /** Prometheus exposition text for the configured registry. */
     public String metricsScrape() {
         return observability.scrape();

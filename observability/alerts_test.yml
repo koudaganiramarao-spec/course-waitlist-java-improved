@@ -34,3 +34,24 @@ tests:
             exp_annotations:
               summary: Course Waitlist metrics endpoint is unavailable
               runbook: "RUNBOOK.md#coursewaitlistscrapemissing"
+  - interval: 1m
+    input_series:
+      - series: 'waitlist_journal_entries'
+        values: '20000x30'
+      - series: 'waitlist_journal_replay_seconds'
+        values: '45x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CourseWaitlistJournalLarge
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Journal has over 10000 entries; startup is getting slower and backups larger
+              runbook: "RUNBOOK.md#coursewaitlistjournallarge"
+      - eval_time: 20m
+        alertname: CourseWaitlistJournalReplaySlow
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Last startup took over 30 seconds to replay the journal
+              runbook: "RUNBOOK.md#coursewaitlistjournalreplayslow"

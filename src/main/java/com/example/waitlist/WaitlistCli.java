@@ -20,6 +20,11 @@ public final class WaitlistCli {
               metrics                  print monitoring data
               help                     show this list
               quit                     exit""";
+    private static final int CAPACITY = 2;
+    private static final String PREREQUISITE = "CS101";
+    /** Built from the same constants as the offering, so a journal can never drift from the live configuration. */
+    private static final String JOURNAL_HEADER = "v1 capacity=" + CAPACITY + " prerequisites=" + PREREQUISITE;
+
     private WaitlistCli() { }
 
     private static boolean changesState(Status status) {
@@ -31,7 +36,7 @@ public final class WaitlistCli {
 
     private static CommandJournal openJournal(String path, CourseOffering offering) throws IOException {
         try {
-            return CommandJournal.open(Path.of(path), "v1 capacity=2 prerequisites=CS101", offering);
+            return CommandJournal.open(Path.of(path), JOURNAL_HEADER, offering);
         } catch (IOException exception) {
             System.err.println("Cannot open journal " + path + ": " + exception.getMessage()
                     + ". See SECURITY.md for how to restore the backup.");
@@ -58,7 +63,7 @@ public final class WaitlistCli {
 
     /** Starts the interactive adapter; domain rules are intentionally delegated to CourseOffering. */
     public static void main(String[] args) throws IOException {
-        CourseOffering offering = new CourseOffering(2, java.util.List.of("CS101"));
+        CourseOffering offering = new CourseOffering(CAPACITY, java.util.List.of(PREREQUISITE));
         String journalPath = System.getenv("WAITLIST_JOURNAL");
         // Replay before serving metrics. A bad journal stops startup rather than losing state silently.
         CommandJournal journal = journalPath == null ? null
@@ -77,7 +82,7 @@ public final class WaitlistCli {
         } catch (IOException exception) {
             LOG.warn("Observability HTTP server could not start; CLI remains available", exception);
         }
-        System.out.println("Capacity 2, prerequisite CS101.\n" + HELP);
+        System.out.println("Capacity " + CAPACITY + ", prerequisite " + PREREQUISITE + ".\n" + HELP);
         try (Scanner scanner = new Scanner(System.in)) {
             while (scanner.hasNextLine()) {
                 String line = scanner.nextLine().trim();

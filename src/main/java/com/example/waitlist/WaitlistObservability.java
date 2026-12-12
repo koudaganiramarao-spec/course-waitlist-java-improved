@@ -1,6 +1,7 @@
 package com.example.waitlist;
 
 import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.prometheusmetrics.PrometheusConfig;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
@@ -10,6 +11,7 @@ import org.slf4j.MDC;
 
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 /** Records low-cardinality operation metrics and correlation-aware application logs. */
@@ -20,12 +22,21 @@ final class WaitlistObservability {
     private final AtomicInteger enrolled = new AtomicInteger();
     private final AtomicInteger waitlisted = new AtomicInteger();
     private final AtomicInteger capacity;
+    private final AtomicInteger journalEntries = new AtomicInteger();
+    private final AtomicLong replayNanos = new AtomicLong();
+    private final Counter journalWriteFailures;
+    /** True only while the journal is replayed at startup, so old commands are not counted as new traffic. */
+    private volatile boolean replaying;
 
     WaitlistObservability(int courseCapacity) {
         this.capacity = new AtomicInteger(courseCapacity);
         registry.gauge("waitlist.learners.enrolled", enrolled);
         registry.gauge("waitlist.learners.waitlisted", waitlisted);
         registry.gauge("waitlist.course.capacity", capacity);
+        registry.gauge("waitlist.journal.entries", journalEntries);
+        Gauge.builder("waitlist.journal.replay.seconds", replayNanos, nanos -> nanos.get() / 1_000_000_000.0)
+                .register(registry);
+        journalWriteFailures = registry.counter("waitlist.journal.write.failures");
         registry.counter("waitlist.service.initialized").increment();
     }
 
@@ -34,6 +45,9 @@ final class WaitlistObservability {
      * Keep metric tags low-cardinality: learner IDs and correlation IDs must never be tags.
      */
     <T> T observe(String operation, Supplier<T> action) {
+        if (replaying) {
+            return action.get();
+        }
         String correlationId = java.util.UUID.randomUUID().toString();
         MDC.put("correlationId", correlationId);
         Timer.Sample sample = Timer.start(registry);
@@ -69,6 +83,23 @@ final class WaitlistObservability {
     void updateState(int enrolledCount, int waitlistedCount) {
         enrolled.set(enrolledCount);
         waitlisted.set(waitlistedCount);
+    }
+
+    void setReplaying(boolean value) {
+        replaying = value;
+    }
+
+    void journalReplayed(int entries, long nanos) {
+        journalEntries.set(entries);
+        replayNanos.set(nanos);
+    }
+
+    void journalAppended() {
+        journalEntries.incrementAndGet();
+    }
+
+    void journalWriteFailed() {
+        journalWriteFailures.increment();
     }
 
     /** Serializes the registry in Prometheus exposition format. */

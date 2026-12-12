@@ -15,6 +15,11 @@ import java.util.concurrent.Executors;
 /** Small JDK HTTP adapter exposing Prometheus metrics and a readiness endpoint. */
 public final class MetricsHttpServer implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(MetricsHttpServer.class);
+    private static final int MAX_FAILURES_PER_MINUTE = 20;
+    private static final long WINDOW_NANOS = 60_000_000_000L;
+    private final Object failureLock = new Object();
+    private long failureWindowStart = System.nanoTime();
+    private int failuresInWindow;
     private final HttpServer server;
     private final ExecutorService executor;
 
@@ -36,15 +41,21 @@ public final class MetricsHttpServer implements AutoCloseable {
         if (secured && token.length() < 16) {
             throw new IllegalArgumentException("the metrics token must be at least 16 characters");
         }
-        if (!secured && !new InetSocketAddress(host, port).getAddress().isLoopbackAddress()) {
+        InetSocketAddress requested = new InetSocketAddress(host, port);
+        if (requested.isUnresolved()) {
+            throw new IllegalArgumentException("metrics host cannot be resolved: " + host);
+        }
+        if (!secured && !requested.getAddress().isLoopbackAddress()) {
             throw new IllegalArgumentException("a metrics token is required for a non-loopback host");
         }
 
-        server = HttpServer.create(new InetSocketAddress(host, port), 0);
+        server = HttpServer.create(requested, 0);
         server.createContext("/metrics", exchange -> {
             if (secured && !authorized(exchange, token)) {
                 LOG.warn("metrics_auth_failed remote={}", exchange.getRemoteAddress().getAddress());
-                respond(exchange, "text/plain; charset=utf-8", "unauthorized", 401);
+                boolean throttled = tooManyFailures();
+                respond(exchange, "text/plain; charset=utf-8",
+                        throttled ? "too many failed attempts" : "unauthorized", throttled ? 429 : 401);
                 return;
             }
             respond(exchange, "text/plain; version=0.0.4; charset=utf-8", offering.metricsScrape(), 200);
@@ -66,6 +77,22 @@ public final class MetricsHttpServer implements AutoCloseable {
             return thread;
         });
         server.setExecutor(executor);
+    }
+
+    /**
+     * Counts a failed login and reports whether failures are arriving too fast. Callers with a valid token
+     * are never throttled, so an attacker cannot lock out the real scraper; guessing is just slowed down.
+     */
+    private boolean tooManyFailures() {
+        synchronized (failureLock) {
+            long now = System.nanoTime();
+            if (now - failureWindowStart > WINDOW_NANOS) {
+                failureWindowStart = now;
+                failuresInWindow = 0;
+            }
+            failuresInWindow++;
+            return failuresInWindow > MAX_FAILURES_PER_MINUTE;
+        }
     }
 
     private static boolean authorized(HttpExchange exchange, String token) {

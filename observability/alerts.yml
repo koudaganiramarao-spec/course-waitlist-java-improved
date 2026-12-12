@@ -28,6 +28,24 @@ groups:
           summary: Error budget for the 99.9% success SLO is burning at over 6x
           runbook: "RUNBOOK.md#coursewaitlistslowburn"
 
+      - alert: CourseWaitlistJournalLarge
+        expr: waitlist_journal_entries > 10000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Journal has over 10000 entries; startup is getting slower and backups larger
+          runbook: "RUNBOOK.md#coursewaitlistjournallarge"
+
+      - alert: CourseWaitlistJournalReplaySlow
+        expr: waitlist_journal_replay_seconds > 30
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: Last startup took over 30 seconds to replay the journal
+          runbook: "RUNBOOK.md#coursewaitlistjournalreplayslow"
+
       - alert: CourseWaitlistHighOperationLatency
         expr: histogram_quantile(0.95, sum by (le, operation) (rate(waitlist_operation_duration_seconds_bucket[5m]))) > 0.5
         for: 5m

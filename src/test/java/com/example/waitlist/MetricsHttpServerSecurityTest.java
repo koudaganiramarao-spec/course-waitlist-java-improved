@@ -51,6 +51,28 @@ class MetricsHttpServerSecurityTest {
                 () -> new MetricsHttpServer(new CourseOffering(1), "127.0.0.1", 0, "short"));
     }
 
+    @Test
+    void throttlesRepeatedFailuresButStillServesTheRealToken() throws Exception {
+        try (MetricsHttpServer server = new MetricsHttpServer(new CourseOffering(1), "127.0.0.1", 0, TOKEN)) {
+            server.start();
+            URI uri = URI.create("http://127.0.0.1:" + server.port() + "/metrics");
+            int throttled = 0;
+            for (int i = 0; i < 30; i++) {
+                if (send(HttpRequest.newBuilder(uri).header("Authorization", "Bearer wrong" + i)).statusCode() == 429) {
+                    throttled++;
+                }
+            }
+            assertTrue(throttled > 0);
+            assertEquals(200, send(HttpRequest.newBuilder(uri).header("Authorization", "Bearer " + TOKEN)).statusCode());
+        }
+    }
+
+    @Test
+    void rejectsAHostThatCannotBeResolved() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new MetricsHttpServer(new CourseOffering(1), "no-such-host.invalid", 0));
+    }
+
     private static HttpResponse<String> send(HttpRequest.Builder request) throws Exception {
         return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString());
     }

@@ -28,9 +28,11 @@ final class CommandJournal implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(CommandJournal.class);
     private static final int WARN_ENTRIES = 10_000;
     private final FileChannel channel;
+    private final CourseOffering offering;
 
-    private CommandJournal(FileChannel channel) {
+    private CommandJournal(FileChannel channel, CourseOffering offering) {
         this.channel = channel;
+        this.offering = offering;
     }
 
     /** Locks the journal, replays it into an empty offering and positions it for appending. */
@@ -59,9 +61,16 @@ final class CommandJournal implements AutoCloseable {
             if (!lines.isEmpty() && !lines.get(0).equals(header)) {
                 throw new IOException("journal was written for a different course configuration");
             }
-            for (int i = 1; i < lines.size(); i++) {
-                replay(verified(lines.get(i), i + 1), offering);
+            long replayStarted = System.nanoTime();
+            offering.setReplaying(true);
+            try {
+                for (int i = 1; i < lines.size(); i++) {
+                    replay(verified(lines.get(i), i + 1), offering);
+                }
+            } finally {
+                offering.setReplaying(false);
             }
+            offering.journalReplayed(Math.max(0, lines.size() - 1), System.nanoTime() - replayStarted);
             if (lines.size() > WARN_ENTRIES) {
                 LOG.warn("journal_large entries={} consider archiving it while the service is stopped", lines.size());
             }
@@ -70,7 +79,7 @@ final class CommandJournal implements AutoCloseable {
             }
             channel.truncate(end);
             channel.position(end);
-            CommandJournal journal = new CommandJournal(channel);
+            CommandJournal journal = new CommandJournal(channel, offering);
             if (lines.isEmpty()) {
                 journal.append(header);
             }
@@ -151,7 +160,13 @@ final class CommandJournal implements AutoCloseable {
 
     /** Saves one accepted command, with its checksum, and forces it to disk. */
     void record(String command) throws IOException {
-        append(encode(command));
+        try {
+            append(encode(command));
+        } catch (IOException exception) {
+            offering.journalWriteFailed();
+            throw exception;
+        }
+        offering.journalAppended();
     }
 
     /** Writes one line and forces it to disk before returning. */

@@ -32,7 +32,7 @@ show
 quit
 ```
 
-The CLI starts with capacity 2 and prerequisite `CS101`.
+The CLI starts with capacity 2 and prerequisite `CS101`, set by the `CAPACITY` and `PREREQUISITE` constants in `WaitlistCli`. The journal header is built from the same constants. If you change them, move or archive any existing journal, because it will be rejected.
 
 ## Rules and invariants
 
@@ -49,7 +49,7 @@ The CLI starts with capacity 2 and prerequisite `CS101`.
 
 `CourseOffering` owns all business state and rules. `WaitlistCli` is only an input/output adapter. `LinkedHashSet` provides uniqueness and insertion order; a `HashMap` stores academic records. All compound check-and-update operations occur under one lock.
 
-State is process-local and lost on exit. The lock does not coordinate multiple application instances. A production multi-instance service needs transactional persistence, uniqueness constraints, and row/queue locking. Authentication, authorization, audit history, notifications, and waitlist expiry are out of scope. The in-memory model is a prototype, not a production persistence layer. Promotion is O(n) in waitlist size.
+State is held in memory and, when `WAITLIST_JOURNAL` is set, rebuilt at startup from an append-only command journal (see Operations). Without it, state is lost on exit. The lock and the journal file lock do not coordinate multiple application instances. A production multi-instance service needs transactional persistence, uniqueness constraints, and row/queue locking. Authentication, authorization, audit history, notifications, and waitlist expiry are out of scope. The in-memory model is a prototype, not a production persistence layer. Promotion is O(n) in waitlist size.
 
 
 ## Quality gates and automation
@@ -78,10 +78,13 @@ The Java implementation now exposes application logs, metrics, and health inform
 - **Logging:** SLF4J + Logback. Each mutating operation gets a generated correlation ID in the logging MDC. Logs avoid learner identifiers and use bounded operation/status fields.
 - **Metrics:** Micrometer with the Prometheus registry. It records operation totals by operation/status, operation errors, operation duration (including histogram buckets), enrolled/waitlisted gauges, and configured capacity.
 - **HTTP endpoints:** the CLI starts a small JDK HTTP server at `127.0.0.1:9464` by default. `GET /metrics` returns Prometheus exposition text; `GET /health` returns a readiness JSON document (seat counts are shown only to callers with the token when one is set). The CLI also supports the `metrics` command.
-- **Configuration:** set `WAITLIST_METRICS_HOST` and `WAITLIST_METRICS_PORT` to change the bind address and port. Keep the endpoint on loopback unless it is protected by a trusted network boundary or authenticated reverse proxy; the sample endpoint has no authentication.
+- **Configuration:** set `WAITLIST_METRICS_HOST` and `WAITLIST_METRICS_PORT` to change the bind address and port. Keep the endpoint on loopback unless you set `WAITLIST_METRICS_TOKEN` (at least 16 characters, required for any non-loopback host); `/metrics` then needs an `Authorization: Bearer <token>` header. The token is the only authentication; put the endpoint behind a restricted network as well.
 - **Dashboards and alerts:** `observability/prometheus.yml`, `observability/alerts.yml`, and `observability/grafana-dashboard.json` provide starter configurations.
 
 Start the application with `mvn compile exec:java`, then check `http://127.0.0.1:9464/health` and `http://127.0.0.1:9464/metrics`. For Prometheus, load `observability/prometheus.yml`; import the Grafana dashboard JSON after configuring a Prometheus data source.
+
+- **Journal metrics:** `waitlist_journal_entries` (size), `waitlist_journal_replay_seconds` (last startup replay time) and `waitlist_journal_write_failures_total`. Replaying the journal at startup is not counted in the operation counters.
+- **Retries:** `.mvn/maven.config` makes every Maven run (local, CI, CodeQL, release, Docker) retry rate-limited downloads.
 
 Metrics are intentionally low-cardinality: learner IDs and correlation IDs are not metric labels. Correlation IDs are log context only. This is an in-process single-course demonstration, not a replacement for centralized logs, distributed tracing, authentication, or durable audit events in a multi-instance production service.
 ## Code comments

@@ -1,6 +1,7 @@
 FROM maven:3.9-eclipse-temurin-17 AS build
 WORKDIR /src
 COPY pom.xml .
+COPY .mvn .mvn
 COPY src src
 RUN mvn --batch-mode --no-transfer-progress clean verify
 

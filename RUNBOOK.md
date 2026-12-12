@@ -17,6 +17,26 @@ Search logs for `outcome=error`, and use the correlation ID and stack trace to f
 ## CourseWaitlistHighOperationLatency
 Compare latency by operation with waitlist size, since promotion is O(n). Check host CPU and JVM pauses, and take a thread dump (`jstack PID`) to look for lock contention.
 
+## Journal write failure
+If the log shows `Change was NOT saved; stopping`, the service stopped on purpose so it would not accept changes that a restart would lose. It appears to monitoring as `CourseWaitlistScrapeMissing`. Check disk space (`df -h`) and permissions on the journal's folder, fix them, and start again. The last change shown as accepted before the stop is the last one saved. The counter `waitlist_journal_write_failures_total` records the failure but cannot be scraped once the process has stopped.
+
+## CourseWaitlistJournalLarge
+The journal is the only saved copy of state and only grows; there is no compaction command yet, so never delete or shorten it by hand. Until compaction exists: keep a dated copy of the file and its `.bak` files, check disk space, and plan a maintenance window to add one. Each startup copies the whole file to `.bak`, so expect slower restarts and more disk use as it grows.
+
+## CourseWaitlistJournalReplaySlow
+Startup replay took over 30 seconds. Check `waitlist_journal_entries` and disk speed. If the journal is very large, follow the steps above.
+
+## Restore drill (do once, then every quarter)
+1. Copy the journal and its `.bak` files to a spare folder; never practise on the live files.
+2. Start the service on the copy and run `register a CS101`, `enroll a`, then `quit`.
+3. Damage one line in the copy with a text editor and start again: it must refuse and mention the checksum.
+4. Copy `journal.bak` over the damaged file, start again, and confirm `show` lists `a`.
+5. Write the date and result in the table below.
+
+| Date | Who | Result |
+|---|---|---|
+| (not yet done) | | |
+
 ## Journal fails its checksum at startup
 The service refuses to start rather than load bad state. Keep a copy of the journal, copy `journal.bak` over it, start again, and check `show`. If that fails, use `journal.bak.1`. Practise this restore once on a spare copy.
 
