@@ -67,7 +67,8 @@ public final class MetricsHttpServer implements AutoCloseable {
                     ? "{\"status\":\"" + health.status() + "\"}"
                     : "{\"status\":\"" + health.status() + "\",\"enrolled\":"
                     + health.enrolled() + ",\"waitlisted\":" + health.waitlisted()
-                    + ",\"capacity\":" + health.capacity() + "}";
+                    + ",\"capacity\":" + health.capacity()
+                    + ",\"journal\":\"" + health.journal() + "\"}";
             respond(exchange, "application/json; charset=utf-8", body,
                     "UP".equals(health.status()) ? 200 : 503);
         });

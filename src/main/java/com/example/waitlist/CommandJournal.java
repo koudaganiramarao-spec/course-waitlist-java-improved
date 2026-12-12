@@ -27,12 +27,25 @@ final class CommandJournal implements AutoCloseable {
     private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rw-------");
     private static final Logger LOG = LoggerFactory.getLogger(CommandJournal.class);
     private static final int WARN_ENTRIES = 10_000;
+    private static final long MIN_FREE_BYTES = 1_048_576;
     private final FileChannel channel;
     private final CourseOffering offering;
+    private final Path path;
 
-    private CommandJournal(FileChannel channel, CourseOffering offering) {
+    private CommandJournal(FileChannel channel, CourseOffering offering, Path path) {
         this.channel = channel;
         this.offering = offering;
+        this.path = path;
+    }
+
+    /** True while the journal is open, writable and its disk has some free space left. */
+    boolean isWritable() {
+        try {
+            return channel.isOpen() && Files.isWritable(path)
+                    && Files.getFileStore(path).getUsableSpace() > MIN_FREE_BYTES;
+        } catch (IOException | RuntimeException exception) {
+            return false;
+        }
     }
 
     /** Locks the journal, replays it into an empty offering and positions it for appending. */
@@ -79,7 +92,8 @@ final class CommandJournal implements AutoCloseable {
             }
             channel.truncate(end);
             channel.position(end);
-            CommandJournal journal = new CommandJournal(channel, offering);
+            CommandJournal journal = new CommandJournal(channel, offering, path);
+            offering.setJournalCheck(journal::isWritable);
             if (lines.isEmpty()) {
                 journal.append(header);
             }

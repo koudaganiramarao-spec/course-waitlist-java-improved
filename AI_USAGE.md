@@ -38,6 +38,13 @@ AI tools were used as engineering assistants during the development and review o
 | Unresolvable metrics host crashed the CLI | Rejected with a clear message and the CLI continues without metrics; tested |
 | Capacity and prerequisite typed in two places | One set of constants shared by the offering, banner and journal header |
 | No alerts for journal growth or slow replay | Added two alerts with promtool tests, plus runbook sections and a restore-drill checklist |
+| Logs were plain text | Added `JsonLogLayout` (one JSON object per line, no new dependency) with tests |
+| `/health` ignored the journal | Health now reports the journal as UP, DOWN or NONE and turns the service DOWN (503) if it cannot be written; tested |
+| No tracing | Deliberately not added: a single process with no outgoing calls gains little, and a tracing SDK is a heavy dependency; the correlation ID in each log line covers it |
+| Docker image never built in CI | Added a `docker-smoke` job that runs `verify.sh` (jar start, restart persistence, token-protected metrics) |
+| No deployment step | Release tags now also push the image to GitHub Container Registry |
+| Floating Docker tags | Base images pinned to exact versions and watched by Dependabot; digest pinning and commit-SHA pinning of Actions not done |
+| Coverage counted lines only | Added a branch-coverage rule at 50% as a first, unmeasured floor |
 | Stale README and design text | Updated to describe the journal and the token |
 
 After these changes, Java CI #28 and CodeQL #28 passed on GitHub.

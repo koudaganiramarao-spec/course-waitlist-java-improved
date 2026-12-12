@@ -17,6 +17,9 @@ Search logs for `outcome=error`, and use the correlation ID and stack trace to f
 ## CourseWaitlistHighOperationLatency
 Compare latency by operation with waitlist size, since promotion is O(n). Check host CPU and JVM pauses, and take a thread dump (`jstack PID`) to look for lock contention.
 
+## /health reports journal DOWN
+The journal is closed, not writable, or its disk has under 1 MiB free. Check `df -h` and the journal's permissions first; free space or fix permissions and `/health` recovers without a restart. Logs are JSON lines, so search for `"level":"ERROR"` and the `correlationId` of the failing operation.
+
 ## Journal write failure
 If the log shows `Change was NOT saved; stopping`, the service stopped on purpose so it would not accept changes that a restart would lose. It appears to monitoring as `CourseWaitlistScrapeMissing`. Check disk space (`df -h`) and permissions on the journal's folder, fix them, and start again. The last change shown as accepted before the stop is the last one saved. The counter `waitlist_journal_write_failures_total` records the failure but cannot be scraped once the process has stopped.
 

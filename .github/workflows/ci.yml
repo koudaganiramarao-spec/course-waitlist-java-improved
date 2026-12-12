@@ -42,6 +42,26 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker run --rm -v "$PWD/observability:/o" -w /o --entrypoint sh prom/prometheus:v2.53.0 -c "promtool check config prometheus.yml && promtool test rules alerts_test.yml"
 
+  docker-smoke:
+    name: Docker build and smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build jar, build image, check state survives restart and metrics token works
+        run: bash ./verify.sh
+      - name: Upload verification log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-log
+          path: verification.log
+          if-no-files-found: warn
+
   sonar-analysis:
     name: SonarQube analysis
     runs-on: ubuntu-latest

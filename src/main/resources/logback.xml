@@ -1,8 +1,9 @@
 <configuration>
+  <!-- One JSON object per line on stderr. See JsonLogLayout. -->
   <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
     <target>System.err</target>
-    <encoder>
-      <pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} level=%-5level correlationId=%X{correlationId:-none} logger=%logger{36} message=%msg%n%ex</pattern>
+    <encoder class="ch.qos.logback.core.encoder.LayoutWrappingEncoder">
+      <layout class="com.example.waitlist.JsonLogLayout"/>
     </encoder>
   </appender>
   <root level="INFO">

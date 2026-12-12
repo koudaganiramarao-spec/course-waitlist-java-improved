@@ -72,6 +72,8 @@
             <configuration>
               <rules><rule><element>BUNDLE</element><limits>
                 <limit><counter>LINE</counter><value>COVEREDRATIO</value><minimum>0.80</minimum></limit>
+                <!-- Starting value; raise it after reading the branch figure in target/site/jacoco/index.html -->
+                <limit><counter>BRANCH</counter><value>COVEREDRATIO</value><minimum>0.50</minimum></limit>
               </limits></rule></rules>
             </configuration>
           </execution>

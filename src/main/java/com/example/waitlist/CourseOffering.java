@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BooleanSupplier;
 
 /** Thread-safe, in-memory enrollment and FIFO waitlist for a single course offering. */
 public final class CourseOffering {
@@ -20,6 +21,7 @@ public final class CourseOffering {
     private final LinkedHashSet<String> waitlist = new LinkedHashSet<>();
     private final ReentrantLock lock = new ReentrantLock();
     private final WaitlistObservability observability;
+    private volatile BooleanSupplier journalCheck;
 
     /**
      * Creates one course offering. All mutable enrollment state is guarded by {@link #lock}.
@@ -167,6 +169,11 @@ public final class CourseOffering {
         return capacity;
     }
 
+    /** Lets readiness reflect whether the journal can still be written; set when a journal is opened. */
+    void setJournalCheck(BooleanSupplier check) {
+        journalCheck = check;
+    }
+
     void setReplaying(boolean value) {
         observability.setReplaying(value);
     }
@@ -191,13 +198,17 @@ public final class CourseOffering {
     /** Lightweight readiness state; this in-memory service is healthy while invariants hold. */
     public Health health() {
         Snapshot current = snapshot();
+        BooleanSupplier check = journalCheck;
+        String journal = check == null ? "NONE" : (check.getAsBoolean() ? "UP" : "DOWN");
         boolean healthy = current.enrolled().size() <= capacity
-                && Collections.disjoint(current.enrolled(), current.waitlisted());
+                && Collections.disjoint(current.enrolled(), current.waitlisted())
+                && !"DOWN".equals(journal);
         return new Health(healthy ? "UP" : "DOWN", current.enrolled().size(),
-                current.waitlisted().size(), capacity);
+                current.waitlisted().size(), capacity, journal);
     }
 
-    public record Health(String status, int enrolled, int waitlisted, int capacity) { }
+    /** journal is UP, DOWN, or NONE when no journal is configured. */
+    public record Health(String status, int enrolled, int waitlisted, int capacity, String journal) { }
 
     /**
      * Fills free seats in queue order. Ineligible learners are deliberately retained in place,

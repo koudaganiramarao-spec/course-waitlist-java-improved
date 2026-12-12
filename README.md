@@ -83,6 +83,8 @@ The Java implementation now exposes application logs, metrics, and health inform
 
 Start the application with `mvn compile exec:java`, then check `http://127.0.0.1:9464/health` and `http://127.0.0.1:9464/metrics`. For Prometheus, load `observability/prometheus.yml`; import the Grafana dashboard JSON after configuring a Prometheus data source.
 
+- **Logs:** one JSON object per line on stderr (`time`, `level`, `logger`, `thread`, `correlationId`, `message`, and `exception` when there is one), written by `JsonLogLayout`.
+- **Health:** `/health` also reports `journal` as `UP`, `DOWN` (journal closed, unwritable or disk nearly full, which makes the service `DOWN` with HTTP 503) or `NONE` when no journal is configured.
 - **Journal metrics:** `waitlist_journal_entries` (size), `waitlist_journal_replay_seconds` (last startup replay time) and `waitlist_journal_write_failures_total`. Replaying the journal at startup is not counted in the operation counters.
 - **Retries:** `.mvn/maven.config` makes every Maven run (local, CI, CodeQL, release, Docker) retry rate-limited downloads.
 
@@ -115,6 +117,6 @@ By default the metrics endpoint is reachable only inside the container. To scrap
 
 Without a token the server refuses to start (a warning is logged) but the CLI still works.
 
-Pushing a `v*` tag publishes the jar and its checksum as a GitHub release.
+Pushing a `v*` tag publishes the jar and its checksum as a GitHub release and pushes the container image to GitHub Container Registry (`ghcr.io/<owner>/<repo>:<tag>` and `:latest`). That registry push is the project's deployment step; running the image somewhere is left to the user because no target or credentials exist. CI also builds the image and runs `verify.sh` on every push.
 
 Run `./verify.sh` to check the build, jar and container in one step.
