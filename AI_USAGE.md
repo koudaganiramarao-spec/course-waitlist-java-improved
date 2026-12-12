@@ -27,6 +27,21 @@ AI tools were used as engineering assistants during the development and review o
 | Journal could not detect silent corruption | Added a CRC-32 per entry, and two rotating backups |
 | `/health` showed seat counts to anyone; short tokens allowed | Counts need the token; tokens must be 16+ characters; failed attempts are logged |
 
+## 3a. Later Improvements With Claude (second review round)
+
+| Finding | Fix |
+|---|---|
+| Maven Central returned HTTP 429 and failed the build | Added `.mvn/maven.config` so every Maven run (CI, CodeQL, release, Docker, local) retries rate-limited downloads. An earlier attempt used settings the Maven version ignores; it was corrected |
+| No metrics for the journal | Added journal size, replay time and write-failure metrics |
+| Replaying the journal inflated operation counters | Operation metrics are suppressed during replay, with a test |
+| Unlimited token guessing on `/metrics` | Failed attempts are throttled (429 after 20 a minute); valid tokens are never blocked; tested |
+| Unresolvable metrics host crashed the CLI | Rejected with a clear message and the CLI continues without metrics; tested |
+| Capacity and prerequisite typed in two places | One set of constants shared by the offering, banner and journal header |
+| No alerts for journal growth or slow replay | Added two alerts with promtool tests, plus runbook sections and a restore-drill checklist |
+| Stale README and design text | Updated to describe the journal and the token |
+
+After these changes, Java CI #28 and CodeQL #28 passed on GitHub.
+
 ## 4. Verification History
 - The first CI builds failed the coverage gate (78% against an 80% minimum).
 - After the CLI session test was added, Java CI run #10 passed.
@@ -34,7 +49,7 @@ AI tools were used as engineering assistants during the development and review o
 - Test suites were also run locally with the metrics class stubbed, because the Maven libraries were not reachable there.
 
 ## 5. Not Yet Verified
-Docker container, `verify.sh`, the new checksum and rotating-backup behaviour outside unit tests, the release workflow, SonarQube analysis, live alert delivery, and the `/metrics` token with a real Prometheus. Green CI does not prove these.
+The restore drill in `RUNBOOK.md` has not been practised, and the escalation contacts there are still placeholders. Docker container, `verify.sh`, the new checksum and rotating-backup behaviour outside unit tests, the release workflow, SonarQube analysis, live alert delivery, and the `/metrics` token with a real Prometheus. Green CI does not prove these.
 
 ## 6. Limitations
 In-memory state with an optional single-process journal, no distributed locking, no user authentication, no tracing, and illustrative SLO targets that need real workload data.
