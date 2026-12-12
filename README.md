@@ -77,7 +77,7 @@ The Java implementation now exposes application logs, metrics, and health inform
 
 - **Logging:** SLF4J + Logback. Each mutating operation gets a generated correlation ID in the logging MDC. Logs avoid learner identifiers and use bounded operation/status fields.
 - **Metrics:** Micrometer with the Prometheus registry. It records operation totals by operation/status, operation errors, operation duration (including histogram buckets), enrolled/waitlisted gauges, and configured capacity.
-- **HTTP endpoints:** the CLI starts a small JDK HTTP server at `127.0.0.1:9464` by default. `GET /metrics` returns Prometheus exposition text; `GET /health` returns a readiness JSON document. The CLI also supports the `metrics` command.
+- **HTTP endpoints:** the CLI starts a small JDK HTTP server at `127.0.0.1:9464` by default. `GET /metrics` returns Prometheus exposition text; `GET /health` returns a readiness JSON document (seat counts are shown only to callers with the token when one is set). The CLI also supports the `metrics` command.
 - **Configuration:** set `WAITLIST_METRICS_HOST` and `WAITLIST_METRICS_PORT` to change the bind address and port. Keep the endpoint on loopback unless it is protected by a trusted network boundary or authenticated reverse proxy; the sample endpoint has no authentication.
 - **Dashboards and alerts:** `observability/prometheus.yml`, `observability/alerts.yml`, and `observability/grafana-dashboard.json` provide starter configurations.
 

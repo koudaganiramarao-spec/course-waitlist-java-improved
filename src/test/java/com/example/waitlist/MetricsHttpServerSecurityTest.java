@@ -1,7 +1,9 @@
 package com.example.waitlist;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -10,27 +12,46 @@ import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
 
 class MetricsHttpServerSecurityTest {
+    private static final String TOKEN = "a-long-enough-token";
+
     @Test
     void requiresTokenAndGet() throws Exception {
-        try (MetricsHttpServer server = new MetricsHttpServer(new CourseOffering(1), "127.0.0.1", 0, "secret")) {
+        try (MetricsHttpServer server = new MetricsHttpServer(new CourseOffering(1), "127.0.0.1", 0, TOKEN)) {
             server.start();
             URI uri = URI.create("http://127.0.0.1:" + server.port() + "/metrics");
-            assertEquals(401, status(HttpRequest.newBuilder(uri)));
-            assertEquals(401, status(HttpRequest.newBuilder(uri).header("Authorization", "Bearer wrong")));
-            assertEquals(200, status(HttpRequest.newBuilder(uri).header("Authorization", "Bearer secret")));
-            assertEquals(405, status(HttpRequest.newBuilder(uri).header("Authorization", "Bearer secret")
-                    .POST(HttpRequest.BodyPublishers.noBody())));
+            assertEquals(401, send(HttpRequest.newBuilder(uri)).statusCode());
+            assertEquals(401, send(HttpRequest.newBuilder(uri).header("Authorization", "Bearer wrong")).statusCode());
+            HttpResponse<String> ok = send(HttpRequest.newBuilder(uri).header("Authorization", "Bearer " + TOKEN));
+            assertEquals(200, ok.statusCode());
+            assertEquals("nosniff", ok.headers().firstValue("X-Content-Type-Options").orElse(""));
+            assertEquals(405, send(HttpRequest.newBuilder(uri).header("Authorization", "Bearer " + TOKEN)
+                    .POST(HttpRequest.BodyPublishers.noBody())).statusCode());
         }
     }
 
     @Test
-    void refusesPublicBindWithoutToken() {
-        assertThrows(IllegalArgumentException.class,
-                () -> new MetricsHttpServer(new CourseOffering(1), "0.0.0.0", 0));
+    void healthHidesCountsFromCallersWithoutTheToken() throws Exception {
+        try (MetricsHttpServer server = new MetricsHttpServer(new CourseOffering(1), "127.0.0.1", 0, TOKEN)) {
+            server.start();
+            URI uri = URI.create("http://127.0.0.1:" + server.port() + "/health");
+            HttpResponse<String> anonymous = send(HttpRequest.newBuilder(uri));
+            assertEquals(200, anonymous.statusCode());
+            assertTrue(anonymous.body().contains("UP"));
+            assertFalse(anonymous.body().contains("capacity"));
+            assertTrue(send(HttpRequest.newBuilder(uri).header("Authorization", "Bearer " + TOKEN))
+                    .body().contains("capacity"));
+        }
     }
 
-    private static int status(HttpRequest.Builder request) throws Exception {
-        return HttpClient.newHttpClient()
-                .send(request.build(), HttpResponse.BodyHandlers.discarding()).statusCode();
+    @Test
+    void refusesPublicBindWithoutTokenAndShortTokens() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new MetricsHttpServer(new CourseOffering(1), "0.0.0.0", 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> new MetricsHttpServer(new CourseOffering(1), "127.0.0.1", 0, "short"));
+    }
+
+    private static HttpResponse<String> send(HttpRequest.Builder request) throws Exception {
+        return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString());
     }
 }

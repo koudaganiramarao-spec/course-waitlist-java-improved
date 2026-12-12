@@ -17,6 +17,9 @@ Search logs for `outcome=error`, and use the correlation ID and stack trace to f
 ## CourseWaitlistHighOperationLatency
 Compare latency by operation with waitlist size, since promotion is O(n). Check host CPU and JVM pauses, and take a thread dump (`jstack PID`) to look for lock contention.
 
+## Journal fails its checksum at startup
+The service refuses to start rather than load bad state. Keep a copy of the journal, copy `journal.bak` over it, start again, and check `show`. If that fails, use `journal.bak.1`. Practise this restore once on a spare copy.
+
 ## Escalation
 Critical: on-call engineer, then the service owner if not mitigated in 30 minutes. Warning: ticket queue. Fill in real names before use.
 

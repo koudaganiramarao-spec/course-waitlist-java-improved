@@ -15,6 +15,9 @@ import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.zip.CRC32;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Append-only log of accepted commands, replayed at startup to rebuild state.
@@ -22,6 +25,8 @@ import java.util.Set;
  */
 final class CommandJournal implements AutoCloseable {
     private static final Set<PosixFilePermission> OWNER_ONLY = PosixFilePermissions.fromString("rw-------");
+    private static final Logger LOG = LoggerFactory.getLogger(CommandJournal.class);
+    private static final int WARN_ENTRIES = 10_000;
     private final FileChannel channel;
 
     private CommandJournal(FileChannel channel) {
@@ -54,8 +59,11 @@ final class CommandJournal implements AutoCloseable {
             if (!lines.isEmpty() && !lines.get(0).equals(header)) {
                 throw new IOException("journal was written for a different course configuration");
             }
-            for (String line : lines.subList(Math.min(1, lines.size()), lines.size())) {
-                replay(line, offering);
+            for (int i = 1; i < lines.size(); i++) {
+                replay(verified(lines.get(i), i + 1), offering);
+            }
+            if (lines.size() > WARN_ENTRIES) {
+                LOG.warn("journal_large entries={} consider archiving it while the service is stopped", lines.size());
             }
             if (end > 0) {
                 backup(path, content.array(), end);
@@ -75,11 +83,19 @@ final class CommandJournal implements AutoCloseable {
         }
     }
 
-    /** Atomically replaces PATH.bak with the content that has just replayed successfully. */
+    /** Keeps PATH.bak (and the previous one as PATH.bak.1) from content that has just replayed successfully. */
     private static void backup(Path path, byte[] content, int length) throws IOException {
         Path target = path.resolveSibling(path.getFileName() + ".bak");
+        byte[] current = Arrays.copyOf(content, length);
+        if (Files.exists(target)) {
+            if (Arrays.equals(Files.readAllBytes(target), current)) {
+                return; // nothing new to save, so keep the older backup
+            }
+            Files.move(target, path.resolveSibling(path.getFileName() + ".bak.1"),
+                    StandardCopyOption.REPLACE_EXISTING);
+        }
         Path temp = Files.createTempFile(path.toAbsolutePath().getParent(), "journal", ".tmp");
-        Files.write(temp, Arrays.copyOf(content, length));
+        Files.write(temp, current);
         Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
     }
 
@@ -95,6 +111,31 @@ final class CommandJournal implements AutoCloseable {
         throw new IOException("journal is already in use");
     }
 
+    /** Prefixes a command with its CRC-32 so silent corruption is detected at replay. */
+    static String encode(String command) {
+        return String.format("%08x %s", checksum(command), command);
+    }
+
+    private static long checksum(String text) {
+        CRC32 crc = new CRC32();
+        crc.update(text.getBytes(StandardCharsets.UTF_8));
+        return crc.getValue();
+    }
+
+    /** Verifies the checksum and returns the command, or fails closed. */
+    private static String verified(String line, int lineNumber) throws IOException {
+        if (line.length() > 9 && line.charAt(8) == ' ') {
+            try {
+                if (Long.parseLong(line.substring(0, 8), 16) == checksum(line.substring(9))) {
+                    return line.substring(9);
+                }
+            } catch (NumberFormatException ignored) {
+                // falls through to the error below
+            }
+        }
+        throw new IOException("journal entry " + lineNumber + " failed its checksum; restore from the .bak file");
+    }
+
     private static void replay(String line, CourseOffering offering) throws IOException {
         String[] parts = line.split(" ");
         if (parts.length >= 2 && parts[0].equals("register")) {
@@ -106,6 +147,11 @@ final class CommandJournal implements AutoCloseable {
         } else {
             throw new IOException("corrupt journal entry");
         }
+    }
+
+    /** Saves one accepted command, with its checksum, and forces it to disk. */
+    void record(String command) throws IOException {
+        append(encode(command));
     }
 
     /** Writes one line and forces it to disk before returning. */

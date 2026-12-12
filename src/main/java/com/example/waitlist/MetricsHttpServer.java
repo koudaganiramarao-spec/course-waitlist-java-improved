@@ -33,16 +33,17 @@ public final class MetricsHttpServer implements AutoCloseable {
         if (port < 0 || port > 65_535) throw new IllegalArgumentException("port must be between 0 and 65535");
 
         boolean secured = token != null && !token.isBlank();
+        if (secured && token.length() < 16) {
+            throw new IllegalArgumentException("the metrics token must be at least 16 characters");
+        }
         if (!secured && !new InetSocketAddress(host, port).getAddress().isLoopbackAddress()) {
             throw new IllegalArgumentException("a metrics token is required for a non-loopback host");
         }
 
         server = HttpServer.create(new InetSocketAddress(host, port), 0);
         server.createContext("/metrics", exchange -> {
-            String given = exchange.getRequestHeaders().getFirst("Authorization");
-            if (secured && (given == null || !MessageDigest.isEqual(
-                    given.getBytes(StandardCharsets.UTF_8),
-                    ("Bearer " + token).getBytes(StandardCharsets.UTF_8)))) {
+            if (secured && !authorized(exchange, token)) {
+                LOG.warn("metrics_auth_failed remote={}", exchange.getRemoteAddress().getAddress());
                 respond(exchange, "text/plain; charset=utf-8", "unauthorized", 401);
                 return;
             }
@@ -50,7 +51,10 @@ public final class MetricsHttpServer implements AutoCloseable {
         });
         server.createContext("/health", exchange -> {
             CourseOffering.Health health = offering.health();
-            String body = "{\"status\":\"" + health.status() + "\",\"enrolled\":"
+            // Callers without the token learn only whether the service is up, not seat counts.
+            String body = secured && !authorized(exchange, token)
+                    ? "{\"status\":\"" + health.status() + "\"}"
+                    : "{\"status\":\"" + health.status() + "\",\"enrolled\":"
                     + health.enrolled() + ",\"waitlisted\":" + health.waitlisted()
                     + ",\"capacity\":" + health.capacity() + "}";
             respond(exchange, "application/json; charset=utf-8", body,
@@ -62,6 +66,13 @@ public final class MetricsHttpServer implements AutoCloseable {
             return thread;
         });
         server.setExecutor(executor);
+    }
+
+    private static boolean authorized(HttpExchange exchange, String token) {
+        String given = exchange.getRequestHeaders().getFirst("Authorization");
+        return given != null && MessageDigest.isEqual(
+                given.getBytes(StandardCharsets.UTF_8),
+                ("Bearer " + token).getBytes(StandardCharsets.UTF_8));
     }
 
     public void start() {
@@ -84,6 +95,7 @@ public final class MetricsHttpServer implements AutoCloseable {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", contentType);
             exchange.getResponseHeaders().set("Cache-Control", "no-store");
+            exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
             exchange.sendResponseHeaders(status, bytes.length);
             exchange.getResponseBody().write(bytes);
         }

@@ -109,7 +109,7 @@ public final class WaitlistCli {
                 if (journal != null && changesState(result.status())) {
                     parts[0] = command;
                     try {
-                        journal.append(String.join(" ", parts));
+                        journal.record(String.join(" ", parts));
                     } catch (IOException exception) {
                         // Stop: continuing would accept changes that a restart would lose.
                         LOG.error("Change was NOT saved; stopping. Check disk space and permissions.", exception);

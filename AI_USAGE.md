@@ -23,6 +23,8 @@ AI tools were used as engineering assistants during the development and review o
 | Journal failed on a half-written character and allowed two writers | Fixed both, with tests |
 | Metrics endpoint unprotected | Added token authentication |
 | CI coverage was 78%, minimum 80% | Added a CLI session test |
+| Journal could not detect silent corruption | Added a CRC-32 per entry, and two rotating backups |
+| `/health` showed seat counts to anyone; short tokens allowed | Counts need the token; tokens must be 16+ characters; failed attempts are logged |
 
 ## 4. Verification History
 - The first CI builds failed the coverage gate (78% against an 80% minimum).
@@ -31,7 +33,7 @@ AI tools were used as engineering assistants during the development and review o
 - Test suites were also run locally with the metrics class stubbed, because the Maven libraries were not reachable there.
 
 ## 5. Not Yet Verified
-Docker container, `verify.sh`, the release workflow, SonarQube analysis, live alert delivery, and the `/metrics` token with a real Prometheus. Green CI does not prove these.
+Docker container, `verify.sh`, the new checksum and rotating-backup behaviour outside unit tests, the release workflow, SonarQube analysis, live alert delivery, and the `/metrics` token with a real Prometheus. Green CI does not prove these.
 
 ## 6. Limitations
 In-memory state with an optional single-process journal, no distributed locking, no user authentication, no tracing, and illustrative SLO targets that need real workload data.
