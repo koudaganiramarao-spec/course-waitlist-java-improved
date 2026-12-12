@@ -3,9 +3,18 @@ updates:
   - package-ecosystem: maven
     directory: /
     schedule: {interval: weekly}
+    # Major versions (for example JUnit 6) can need code changes; review those by hand.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  # The Docker base images are pinned to Java 17 on purpose. Dependabot would propose newer Java
+  # versions (24, 27), so update these two lines in the Dockerfile by hand.
   - package-ecosystem: docker
     directory: /
     schedule: {interval: weekly}
+    ignore:
+      - dependency-name: "maven"
+      - dependency-name: "eclipse-temurin"
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
