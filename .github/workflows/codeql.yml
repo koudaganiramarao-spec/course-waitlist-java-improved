@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
-      - uses: github/codeql-action/init@v3
+      - uses: github/codeql-action/init@v4
         with: {languages: java-kotlin}
       - run: mvn --batch-mode clean compile
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@v4
